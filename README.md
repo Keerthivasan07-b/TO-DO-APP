@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # Simple To-Do App
 
 A clean, beginner-friendly To-Do application built with **Node.js**, **Express**, and **MongoDB** (via Mongoose), with a lightweight HTML/CSS/JS frontend.
@@ -58,3 +59,6 @@ to-do app/
 4. **Open in browser**
 
    Visit `http://localhost:3000`.
+=======
+# TO-DO-APP
+>>>>>>> b6826625d47fbbb73e9c847cdb56849bcc916b87
