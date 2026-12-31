@@ -44,7 +44,7 @@ jobs:
       - name: Run syntax check and unit tests
         run: npm test
 
-      - name: Verify Docker image builds
+      - name: Verify Docker image
         run: docker build -t simple-todo-app:${{ github.sha }} .
 
   # ---------------------------------------------------------------------------
