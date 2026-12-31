@@ -1,0 +1,102 @@
+name: CI/CD Pipeline
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+# Prevent overlapping deployments on main while cancelling superseded PR runs
+concurrency:
+  group: ci-cd-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+# Uncomment these env vars when enabling the CD job below:
+# env:
+#   AWS_REGION: ap-south-1
+#   ECR_REPOSITORY: simple-todo-app
+#   ECS_CLUSTER: todo-cluster
+#   ECS_SERVICE: todo-service
+#   CONTAINER_NAME: todo-app
+#   TASK_DEFINITION_FILE: ecs/task-definition.json
+
+jobs:
+  # ---------------------------------------------------------------------------
+  # 1. CI (Continuous Integration): Run on every push and pull request
+  # ---------------------------------------------------------------------------
+  ci:
+    name: Test & Verify Docker Build
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout source code
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+
+      - name: Install dependencies cleanly
+        run: npm ci
+
+      - name: Run syntax check and unit tests
+        run: npm test
+
+      - name: Verify Docker image builds
+        run: docker build -t simple-todo-app:${{ github.sha }} .
+
+  # ---------------------------------------------------------------------------
+  # 2. CD (Continuous Deployment): Uncomment once AWS_ROLE_ARN secret is set
+  # ---------------------------------------------------------------------------
+  # cd:
+  #   name: Build, Push to ECR & Deploy to ECS
+  #   needs: ci
+  #   if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+  #   runs-on: ubuntu-latest
+  #
+  #   # Minimal permissions required for AWS OIDC authentication
+  #   permissions:
+  #     id-token: write
+  #     contents: read
+  #
+  #   steps:
+  #     - name: Checkout source code
+  #       uses: actions/checkout@v4
+  #
+  #     - name: Configure AWS credentials via OIDC
+  #       uses: aws-actions/configure-aws-credentials@v4
+  #       with:
+  #         role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
+  #         aws-region: ${{ env.AWS_REGION }}
+  #
+  #     - name: Log in to Amazon ECR
+  #       id: login-ecr
+  #       uses: aws-actions/amazon-ecr-login@v2
+  #
+  #     - name: Build, tag (immutable SHA), and push Docker image to ECR
+  #       id: build-image
+  #       env:
+  #         ECR_REGISTRY: ${{ steps.login-ecr.outputs.registry }}
+  #         IMAGE_TAG: ${{ github.sha }}
+  #       run: |
+  #         docker build -t $ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG .
+  #         docker push $ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG
+  #         echo "image=$ECR_REGISTRY/$ECR_REPOSITORY:$IMAGE_TAG" >> "$GITHUB_OUTPUT"
+  #
+  #     - name: Render updated ECS task definition
+  #       id: task-def
+  #       uses: aws-actions/amazon-ecs-render-task-definition@v1
+  #       with:
+  #         task-definition: ${{ env.TASK_DEFINITION_FILE }}
+  #         container-name: ${{ env.CONTAINER_NAME }}
+  #         image: ${{ steps.build-image.outputs.image }}
+  #
+  #     - name: Deploy new task definition to Amazon ECS
+  #       uses: aws-actions/amazon-ecs-deploy-task-definition@v2
+  #       with:
+  #         task-definition: ${{ steps.task-def.outputs.task-definition }}
+  #         service: ${{ env.ECS_SERVICE }}
+  #         cluster: ${{ env.ECS_CLUSTER }}
+  #         wait-for-service-stability: true
